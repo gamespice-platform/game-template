@@ -1,7 +1,7 @@
 # The addon release tags this game is built and checked against; written by tools/sync-lock.sh.
 # Same tags as gs-server-deploy's addons.lock, so a pack and the server that mounts it agree.
 gs-chat	v0.1.10
-gs-console	v0.1.14
+gs-console	v0.1.15
 gs-core	v0.1.70
 gs-game	v0.1.76
 gs-input	v0.2.1
