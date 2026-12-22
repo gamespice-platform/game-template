@@ -15,6 +15,18 @@ var local_id: int = 0
 ## offline. Set by the client every frame. See [method frame_alpha].
 var render_clock: Object = null
 
+## Site emotes being shown, by player id: [code][text, ends_at_msec][/code].
+var _gestures: Dictionary = {}
+
+
+## Names the emote over a player's disc for [param seconds]; an empty id clears it. A 2D disc
+## has no skeleton: a game with avatars plays the clip here instead.
+func gesture(player_id: int, id: StringName, seconds: float) -> void:
+	if id == &"" or seconds <= 0.0:
+		_gestures.erase(player_id)
+		return
+	_gestures[player_id] = [String(id).replace("_", " "), Time.get_ticks_msec() + int(seconds * 1000.0)]
+
 
 func _process(_delta: float) -> void:
 	_fit()
@@ -62,6 +74,10 @@ func _draw() -> void:
 			draw_arc(at, TplGame.PLAYER_RADIUS + 3.0, 0.0, TAU, 32, Color.WHITE, 3.0)
 		draw_string(font, at + Vector2(-60.0, -TplGame.PLAYER_RADIUS - 8.0),
 			who.name, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 16)
+		var shown: Array = _gestures.get(id, [])
+		if not shown.is_empty() and Time.get_ticks_msec() < int(shown[1]):
+			draw_string(font, at + Vector2(-60.0, TplGame.PLAYER_RADIUS + 18.0),
+				String(shown[0]), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 14)
 
 
 ## How far through its tick a frame drawn now is.

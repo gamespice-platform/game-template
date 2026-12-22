@@ -54,6 +54,7 @@ Small as it is, it is the whole shape of a platform game:
 | `game/tpl_workshop.gd`, `provides.json` | Subscribed map packs in solo play: what the game accepts and the wiring. |
 | `game/tpl_client.gd` | What a player runs: input, drawing, the netcode on a client, the menu and scoreboard, and chat. |
 | `game/tpl_view.gd` | Draws the map, the coins and the players. |
+| `game/tpl_progress.gd` | The stats, the achievements and the leaderboard, as data. |
 | `game/tpl_server.gd` | The scene a dedicated server loads. |
 | `game/tpl_module.gd` | This game as a server module, over GameSpice Game's `GSGameModule`. |
 | `game/tpl_paths.gd` | Where the game's own files are, wherever it is mounted. |
@@ -176,6 +177,23 @@ Then run the checks (section 7) and play it (sections 4 and 5).
 ### Culling for your level (optional)
 
 A big level draws every room in the frustum. GameSpice Map can bake occluders from your walls and floors and give each door a portal that hides the room behind it while shut: [add culling to your level in 5 minutes](https://github.com/gamespice-platform/map/blob/main/docs/culling.md). Off unless you add it; Coin Grab does not use it.
+
+## Accounts: sign-in, avatar, stats, achievements, leaderboard, store, emotes
+
+All of this works with no extra setup on a server that holds a site credential (section 9). Offline, and on a server without one, the game plays the same and nothing is sent.
+
+| Feature | What you get | Where to change it |
+| --- | --- | --- |
+| Sign-in | A player's site account is who they are on your server; a guest still joins. | `_make_identity` in `game/tpl_module.gd` |
+| Avatar | The server reads it, with a generic schema when your game has none. Coin Grab draws discs, so a game with characters draws it. | GameSpice Platform's `GSPlatformIdentity` |
+| Stats | `tpl.coins` and `tpl.best_score`, kept and sent to the site. | `game/tpl_progress.gd` |
+| Achievements | `tpl.first_coin` and `tpl.hoarder`, announced to everybody. | `game/tpl_progress.gd` |
+| Leaderboard | `tpl_coins`, published to the site. | `boards` in `game/tpl_progress.gd` |
+| Store | The in-game Store page in the Esc menu, on a server. | `use_store_page` on `GSGameClient` |
+| Emotes | A signed-in player's site emotes, shown by name over their disc. Needs a server, so not solo. | `gesture` in `game/tpl_view.gd` |
+| App points | An earned achievement reports `tpl_achievement`, once the server has `app_id` and a key (`user://app_points.json`, `GS_POINTS_*`). | `_on_earned` in `game/tpl_module.gd` |
+
+`stats_report 0` on the server keeps stats, achievements and boards local. Rename the ids with your prefix and declare the ones you keep for your app on the site. Default-on reporting, the Store page by default and app points need the current GameSpice Game, Platform and Stats; a server on older tags runs the game without them.
 
 ## 7. The pack rules, and what the check catches
 

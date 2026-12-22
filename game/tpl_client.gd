@@ -34,6 +34,16 @@ var workshop: TplWorkshop = null
 ## console, the keys. See [method _ready].
 var platform: GSGameClient = null
 
+## A player's figure, as far as emotes care: this game draws the gesture's name over the disc.
+class Figure:
+	var view: TplView
+	var player_id: int
+
+	func play_action(id: StringName, loop: bool, elapsed: float) -> bool:
+		view.gesture(player_id, id, (6.0 if loop else 2.5) - elapsed)
+		return true
+
+
 var _hud: Label = null
 var _hud_root: Control = null
 
@@ -216,6 +226,8 @@ func _join() -> void:
 	bridge.attach(game, net)
 	# Under the link, which is named `Server` like the server's node: the name is the routing.
 	bridge.open_link(link)
+	# Emotes and gestures (the account's own, read from the site): keys and relay are GameSpice's.
+	GSLog.result(CHANNEL, "avatar actions", platform.add_avatar_actions(net, _figure_of))
 	net.messages.seal()
 	net.start()
 	bridge.rtt_source = func() -> float: return float(maxi(0, link.ping_ms()))
@@ -229,6 +241,16 @@ func _join() -> void:
 		bridge.ask_ready()
 	else:
 		link.spawned.connect(bridge.ask_ready, CONNECT_ONE_SHOT)
+
+
+func _figure_of(peer_id: int) -> Figure:
+	var player_id := local_id if peer_id == net.local_peer_id else bridge.player_of_peer(peer_id)
+	if game.player(player_id) == null:
+		return null
+	var figure := Figure.new()
+	figure.view = view
+	figure.player_id = player_id
+	return figure
 
 
 func _physics_process(delta: float) -> void:

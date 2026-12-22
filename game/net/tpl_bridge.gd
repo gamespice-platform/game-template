@@ -68,12 +68,25 @@ func attach(p_game: TplGame, p_net: GSNetManager) -> GSResult:
 		GSNetMessage.Delivery.RELIABLE, GSNetMessage.Direction.TO_SERVER)
 	if not event.ok or not request.ok:
 		return event if not event.ok else request
+	# Site emotes. GameSpice Game's netcode serves them on a server; a client registers the message.
+	if not net.is_server:
+		var gestures: GSResult = GSGameAvatarActionMessage.register(net)
+		if not gestures.ok:
+			return gestures
 	net.messages.on(TplEvent.NAME, _on_event)
 	net.messages.on(TplRequest.REQUEST, _on_request)
 	if net.is_server:
 		game.coin_moved.connect(_on_coin_moved)
 		game.arena_changed.connect(_on_arena_changed)
 	return GSResult.success(self)
+
+
+## Client side: which player [param peer_id] is, or 0.
+func player_of_peer(peer_id: int) -> int:
+	for player_id: int in _nets:
+		if (_nets[player_id] as TplPlayerNet).identity.owner_peer_id == peer_id:
+			return player_id
+	return 0
 
 
 ## Puts the link under the node named `Server` on this end. See [TplLink].

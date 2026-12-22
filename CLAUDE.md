@@ -4,7 +4,7 @@ The repository a third-party developer copies to start a game on the platform: a
 
 Read the family [CLAUDE.md](../../CLAUDE.md) first (and the addon index `~/godot/ADDONS.md`: shared code lives in an addon, this template extends it and copies no other game), then gs-game's, gs-net's and gs-server-deploy's own. The reasoning is in [docs/design.md](docs/design.md).
 
-**Every line here is a line a stranger reads before they write their first one.** The other games show what the platform can do; this shows what a game has to do, and nothing else. The budget is small on purpose: anything a newcomer does not need on day one (voice, moderation, identity, stats, bots, art, sound) is left out and named in the README as the next thing to add, rather than shipped half-explained. Chat is in, because a player must be able to read the server's own lines and run `sm` (self-mute) in every game, this one included ([design](docs/design.md#chat-and-why-it-is-in)).
+**Every line here is a line a stranger reads before they write their first one.** The other games show what the platform can do; this shows what a game has to do, and nothing else. The budget is small on purpose: anything a newcomer does not need on day one (voice, moderation, bots, art, sound) is left out and named in the README as the next thing to add, rather than shipped half-explained. Accounts are in (sign-in, stats, achievements, leaderboard, store, emotes; README section), wired by the addons with as little code as they allow. Chat is in, because a player must be able to read the server's own lines and run `sm` (self-mute) in every game, this one included ([design](docs/design.md#chat-and-why-it-is-in)).
 
 ## Read before
 
@@ -22,6 +22,7 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first (and the addon index `~/godot
 | `game/tpl_workshop.gd`, `provides.json` | Workshop maps, solo only: `accepts` map kind `coin_arena`; a pack map's `scene` is a JSON arena document read into `TplArenas.workshop`, played through `change_arena` |
 | `game/tpl_module.gd`, `tpl_server.gd` | the thin `GSGameModule` (plus the arena vote and the M menu's server half) and the server scene |
 | `game/tpl_client.gd`, `tpl_view.gd` | the client (settings through `GSMenuSettings`, console through `GSConsoleKit`, chat through GameSpice UI's `GSChatWindow`) and drawing |
+| `game/tpl_progress.gd` | the stat, achievement and leaderboard definitions; reports when the server holds a credential |
 | `game/tpl_paths.gd` | `rebase()` / `rebase_onto()` for delivery |
 | `game/net/` | `tpl_bridge.gd` (the only file naming the game and GameSpice Net), `tpl_link.gd` (the one `@rpc` node), `tpl_command.gd`, `tpl_event.gd`, `tpl_request.gd`, `tpl_player_net.gd` |
 | `examples/` | `headless_config`, `headless_workbench`, `headless_rules`, `headless_net`, `headless_pack`, `headless_workshop`, and `suite.gd` (sections and a CHECKS total) |

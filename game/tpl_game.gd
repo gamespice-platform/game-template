@@ -39,6 +39,12 @@ class Player:
 	## Where they are trying to go, length 0..1. Set from their input every tick.
 	var intent: Vector2 = Vector2.ZERO
 	var score: int = 0
+	## A stand-in is never counted by the stats; set it on any bot you add.
+	var is_bot: bool = false
+	## The name the stats file them under.
+	var display_name: String:
+		get:
+			return name
 
 	## Where they stood when their last tick began, and the tick before that: what a frame is
 	## drawn between (see [method drawn_position]). Recorded by [method TplGame.move], so only

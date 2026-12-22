@@ -4,6 +4,7 @@ const TplArenas := preload("tpl_arenas.gd")
 const TplBridge := preload("net/tpl_bridge.gd")
 const TplGame := preload("tpl_game.gd")
 const TplPaths := preload("tpl_paths.gd")
+const TplProgress := preload("tpl_progress.gd")
 
 ## This game, as a module a dedicated server loads (`module:` in game.yml).
 ## What every server game repeats is [GSGameModule]'s; what is left is this game's.
@@ -16,6 +17,12 @@ var vote_commands: GSVoteCommands = null
 
 ## GameSpice Workbench over the config; the players never see it.
 var workbench: GSGameWorkbench = null
+
+## Stats, achievements and the leaderboard. See tpl_progress.gd.
+var progress: TplProgress = null
+
+## player id -> the score last counted, so only what was just collected is added.
+var _counted: Dictionary = {}
 
 ## Connected to the server, which outlives this module, so it is let go in [method _game_unload].
 var _on_left: Callable = Callable()
@@ -50,6 +57,11 @@ func _make_bridge() -> Node:
 	return TplBridge.new()
 
 
+## Sign-in: a player who came from the site keeps their account and avatar; a guest still plays.
+func _make_identity() -> Node:
+	return GSPlatformIdentity.new()
+
+
 func _game_load() -> GSResult:
 	_bind_config((game as TplGame).config_binder)
 	add_command("tpl_status", _cmd_status, "Show the players, their scores and the coins")
@@ -57,7 +69,45 @@ func _game_load() -> GSResult:
 	# "Still loading": a player behind their client's cover collects nothing (TplGame.collect).
 	# The player id is the session's userid, which is the roster's seat.
 	(game as TplGame).harm_gate = can_be_harmed
+	_build_progress()
 	return GSResult.success(null)
+
+
+## Counts every coin, awards achievements and fills the leaderboard. With a server token the
+## numbers go to the site; `stats_report 0` keeps them on this server.
+func _build_progress() -> void:
+	progress = TplProgress.new()
+	progress.name = "Progress"
+	progress.players = (game as TplGame).players
+	add_child(progress)
+	GSLog.result("tpl", "stats and achievements", progress.setup("user://tpl_achievements", false))
+	# The same key the Tab board's numbers are filed under: the account's, else the guest's.
+	progress.durable_key_fn = func(id: StringName) -> String:
+		var session := server.session_by_userid(String(id).to_int())
+		return String(stats_feed.key_for(session)) if session != null and stats_feed != null else ""
+	# The progress tracker opens its own stats sessions.
+	if stats_feed != null:
+		stats_feed.open_sessions = false
+	var _cvar := bind_stats_report(progress.set_reporting)
+	(game as TplGame).scored.connect(_on_scored)
+	progress.earned.connect(_on_earned)
+
+
+func _on_scored(player_id: int, score: int) -> void:
+	var before := int(_counted.get(player_id, 0))
+	_counted[player_id] = score
+	# A new arena puts every score back to 0.
+	progress.collected(StringName(str(player_id)), score - before if score >= before else score, score)
+
+
+func _on_earned(player_id: StringName, title: String, _points: int) -> void:
+	var session := server.session_by_userid(String(player_id).to_int())
+	if session == null:
+		return
+	server.broadcast_message("%s earned %s" % [session.display_name, title])
+	# App points, while the server has them configured. Older gs-game tags have no reporter.
+	if has_method(&"report_points"):
+		call(&"report_points", session, "tpl_achievement")
 
 
 ## Every config field as a `tpl_<field>` cvar, the cfg/ diff commands, and GameSpice Workbench over the same fields:
@@ -156,6 +206,9 @@ func _build_map_menu() -> void:
 	# `u<userid>`.
 	_on_left = func(session: GSClientSession, _reason: String) -> void:
 		director.forget_voter(StringName("u%d" % session.userid))
+		_counted.erase(session.userid)
+		if progress != null:
+			progress.leave(StringName(str(session.userid)))
 	server.client_disconnected.connect(_on_left)
 
 
@@ -165,6 +218,11 @@ func _game_unload() -> void:
 		workbench = null
 	if game != null:
 		(game as TplGame).harm_gate = Callable()
+		if (game as TplGame).scored.is_connected(_on_scored):
+			(game as TplGame).scored.disconnect(_on_scored)
+	if progress != null:
+		progress.queue_free()
+		progress = null
 	if _on_left.is_valid() and server.client_disconnected.is_connected(_on_left):
 		server.client_disconnected.disconnect(_on_left)
 
