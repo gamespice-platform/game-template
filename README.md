@@ -6,7 +6,7 @@ It needs Godot 4.7 and a Linux or macOS shell for the tools (the game itself run
 
 ## Install / Getting started
 
-1. Get the template and the addons: clone this repository, then `../gs-ci/scripts/resolve-deps.sh .` (section 3).
+1. Get the template and the addons: clone this repository and gs-ci beside it, then `../gs-ci/scripts/resolve-deps.sh .` (section 3).
 2. `godot --headless --path . --import`, then `godot --path .` to play Coin Grab offline (section 4).
 3. `tools/check.sh` parses every script and runs every suite; it must pass before you change anything.
 4. Rename it to your game with `tools/rename.sh` (section 2), then change one real thing (section 6).
@@ -14,6 +14,7 @@ It needs Godot 4.7 and a Linux or macOS shell for the tools (the game itself run
 
 ```bash
 git clone --depth 1 https://github.com/gamespice-platform/game-template crate-rush
+git clone --depth 1 https://github.com/gamespice-platform/ci gs-ci
 cd crate-rush && ../gs-ci/scripts/resolve-deps.sh . && tools/check.sh
 ```
 
@@ -87,7 +88,7 @@ That renames every `tpl_` file and every `Tpl` name to your prefix (`game/cr_gam
 
 ## 3. Get the addons
 
-The game is built on the gs-* addons (GameSpice Core, GameSpice Net, GameSpice Server, GameSpice Game, GameSpice Menu with GameSpice UI and GameSpice Settings for the menu and the scoreboard, GameSpice Console for the console, GameSpice Chat for the self-mute list behind GameSpice UI's chat box, GameSpice Vote for the map menu and the vote on a server, and GameSpice Map for subscribed map packs in solo). They are not copied into your repository: the `/addons/<name>` lines in `.gitignore` are the list, and one script reads it and links them:
+The game is built on the gs-* addons (GameSpice Core, GameSpice Net, GameSpice Server, GameSpice Game, GameSpice Menu with GameSpice UI and GameSpice Settings for the menu and the scoreboard, GameSpice Console for the console, GameSpice Chat for the self-mute list behind GameSpice UI's chat box, GameSpice Vote for the map menu and the vote on a server, and GameSpice Map for subscribed map packs in solo). They are not copied into your repository: `addons.lock` is the list, and one script reads it and links them. To add an addon, add its `/addons/<name>` line to `.gitignore`, run `tools/sync-lock.sh` (it rewrites the lock from those lines), then run the script again:
 
 ```bash
 git clone https://github.com/gamespice-platform/ci ../gs-ci
