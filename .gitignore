@@ -27,6 +27,9 @@
 /addons/gs_auth
 /addons/gs_user
 /addons/gs_user_avatar
+/addons/gs_combat
+/addons/gs_spawn
+/addons/gs_sql
 /addons/gs_stats
 /addons/gs_achievements
 /addons/gs_leaderboard
