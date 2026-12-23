@@ -15,6 +15,16 @@ func _write(writer: GSNetWriter) -> void:
 	writer.write_float_range(move.y, -1.0, 1.0, 8)
 
 
+## [method _read] as a row of kind, bits, min and max ([code]GSNetReader.Field[/code]), so gs-sim reads a packet's commands in one call.
+## Change it with [method _write]: a debug build says so when the two differ.
+func _wire_layout() -> PackedFloat64Array:
+	return [15, 8, -1, 1]
+
+
+func _wire_names() -> PackedStringArray:
+	return ["move"]
+
+
 func _read(reader: GSNetReader) -> void:
 	move = Vector2(reader.read_float_range(-1.0, 1.0, 8), reader.read_float_range(-1.0, 1.0, 8))
 
