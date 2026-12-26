@@ -22,7 +22,7 @@ var _client_side: Node = null
 
 
 func _ready() -> void:
-	checks = 62
+	checks = 64
 	_run.call_deferred()
 
 
@@ -291,6 +291,19 @@ func _test_chat() -> void:
 	check(open_intent == Vector2.ZERO and closed_intent == Vector2.RIGHT,
 		"pressing right while the box is open does not move the player (open %s, closed %s)" % [open_intent, closed_intent])
 	_client.set("steer", func() -> Vector2: return Vector2.ZERO)
+
+	# A finger held down steers. A release eaten by the chat box or by alt-tab never arrives.
+	var press := InputEventScreenTouch.new()
+	press.pressed = true
+	_client.call(&"_unhandled_input", press)
+	chat.open()
+	(_client.get("platform") as GSGameClient).refresh_blocked()
+	chat.close()
+	check(not _client.get("_touching"), "a held finger is let go when the chat box takes the input")
+	(_client.get("platform") as GSGameClient).refresh_blocked()
+	_client.call(&"_unhandled_input", press)
+	_client.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not _client.get("_touching"), "and when the window loses focus")
 	done()
 
 

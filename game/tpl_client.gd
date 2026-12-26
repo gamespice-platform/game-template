@@ -66,6 +66,7 @@ func _ready() -> void:
 	platform.spawned_fn = func() -> bool: return game != null and game.player(local_id) != null
 	# A 2D game played with a finger or a held mouse button: the pointer stays free.
 	platform.capture_pointer = false
+	platform.input_blocked_changed.connect(_on_input_blocked)
 	add_child(platform)
 	link = platform.link as GSClientLink
 	var offline := platform.offline
@@ -111,6 +112,20 @@ func _ready() -> void:
 		view.local_id = local_id
 	else:
 		_join()
+
+
+# hot-script: runs once when a menu or a focus change takes the input, never per tick
+## A menu, the chat box or alt-tab takes the finger's release with it: forget the press, or
+## the player keeps walking to it afterwards. Hold anything else of yours here too.
+func _on_input_blocked(blocked: bool) -> void:
+	if blocked:
+		_touching = false
+
+
+# hot-script: runs once when the window loses focus, never per tick
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_touching = false
 
 
 ## Settings and the Escape menu, from GameSpice Menu; [GSGameClient] sets them up.
