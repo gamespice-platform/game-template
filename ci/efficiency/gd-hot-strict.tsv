@@ -1,0 +1,11 @@
+# gd-native-strict
+# Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
+game/net/tpl_bridge.gd::receive_input::unported_gdscript	15
+game/net/tpl_link.gd::_live::unported_gdscript	1
+game/net/tpl_link.gd::_rpc_input::unported_gdscript	1
+game/net/tpl_link.gd::send_input::unported_gdscript	2
+game/tpl_game.gd::player::unported_gdscript	1
+game/tpl_progress.gd::_body::unported_gdscript	1
+game/tpl_progress.gd::_submit::unported_gdscript	3
+game/tpl_progress.gd::collected::unported_gdscript	6
+game/tpl_view.gd::to_arena::unported_gdscript	1
