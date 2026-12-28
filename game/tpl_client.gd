@@ -283,6 +283,11 @@ func _process(_delta: float) -> void:
 	# Your own player is drawn between its ticks at the clock's render alpha (see
 	# TplView.frame_alpha). Offline there is no clock, and the engine's fraction is exact.
 	view.render_clock = net.clock if net != null else null
+	_draw_scores()
+
+
+# hot-script: hud the score list and the help line
+func _draw_scores() -> void:
 	var lines := PackedStringArray()
 	for who: TplGame.Player in game.players.values():
 		lines.append("%s%s  %d" % ["> " if who.id == local_id else "  ", who.name, who.score])

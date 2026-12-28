@@ -259,6 +259,7 @@ func client_tick(tick: int, intent: Vector2) -> void:
 
 ## Client side, once a frame after [method GSNetManager.interpolate_frame]: every player takes what the netcode holds,
 ## the smoothed position of a remote one and the server's score.
+# native-twin: GSSimCoinGrab.present
 func present() -> void:
 	_grab.call("present", _nets)
 

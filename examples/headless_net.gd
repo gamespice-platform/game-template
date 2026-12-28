@@ -430,8 +430,8 @@ func _test_drawn_through_a_slip() -> void:
 	frame.call(0.0)
 	for _i in range(6):
 		frame.call(dt)
-	clock.set(&"_accumulator", float(clock.get(&"_accumulator")) + dt)
-	frame.call(dt)
+	# The accumulator is GSNetClock's native state: a frame two ticks long is how one is made to run two.
+	frame.call(dt * 2.0)
 	for _i in range(6):
 		frame.call(dt)
 	game.queue_free()
