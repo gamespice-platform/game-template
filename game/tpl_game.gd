@@ -55,24 +55,14 @@ class Player:
 	var drawn_from: Vector2 = Vector2(NAN, NAN)
 	var drawn_two_back: Vector2 = Vector2(NAN, NAN)
 
-	## Where to DRAW them, [param alpha] of the way through their last tick. A player simulated here moves once a tick
-	## but is drawn more often, so between the last tick's start and end; alpha outside 0..1 (a frame with no tick,
-	## or two) extends along the last step. Somebody else's player is already smoothed by the netcode.
+	static var _draws: Object = ClassDB.instantiate(&"GSSimCoinClient")
+
+	## Where to DRAW them, [param alpha] of the way through their last tick (natively, as the view draws them). A player
+	## simulated here moves once a tick but is drawn more often, so between the last tick's start and end; alpha outside
+	## 0..1 (a frame with no tick, or two) extends along the last step. Somebody else's player is already smoothed by the
+	## netcode.
 	func drawn_position(alpha: float) -> Vector2:
-		if not drawn_from.is_finite():
-			return position
-		var step := position - drawn_from
-		# More than a body's width in one tick is a teleport (a new arena, a correction),
-		# never motion to draw through.
-		if step.length() > PLAYER_RADIUS * 2.0:
-			return position
-		if alpha > 1.0:
-			return position + step * minf(alpha - 1.0, 1.0)
-		if alpha < 0.0:
-			if not drawn_two_back.is_finite():
-				return drawn_from
-			return drawn_two_back.lerp(drawn_from, maxf(alpha + 1.0, 0.0))
-		return drawn_from.lerp(position, alpha)
+		return _draws.call("drawn_position", self, alpha, PLAYER_RADIUS)
 
 
 ## Whether this copy decides things. See the class note.
@@ -234,7 +224,7 @@ func _free_spot() -> Vector2:
 
 ## A colour per player, the same on every machine because it comes from the id.
 static func colour_of(id: int) -> Color:
-	return Color.from_hsv(fposmod(float(id) * 0.618034, 1.0), 0.6, 0.95)
+	return Player._draws.call("colour_of", id)
 
 
 ## The state, for a console command or a bug report. A delivered game's host cannot name this

@@ -54,6 +54,8 @@ var settings: GSMenuSettings = null
 var chat: GSChatWindow = null
 var _touching: bool = false
 var _touch_at: Vector2 = Vector2.ZERO
+## The frame's intent and client ticks, natively (gs-sim).
+var _native: Object = ClassDB.instantiate(&"GSSimCoinClient")
 
 
 func _ready() -> void:
@@ -268,22 +270,9 @@ func _figure_of(peer_id: int) -> Figure:
 	return figure
 
 
+## The frame's ticks, natively: offline the game's, connected one [method TplBridge.client_tick] per clock tick.
 func _physics_process(delta: float) -> void:
-	var intent := _intent()
-	if net == null:
-		var me: TplGame.Player = game.player(local_id)
-		if me != null:
-			me.intent = intent
-		game.tick(delta)
-		return
-
-	# The clock decides how many ticks this frame is worth and which tick an input is for, a
-	# little AHEAD of the server. `advance` has already moved the clock by every pass, so
-	# `input_tick()` is the last one and earlier passes count back from there.
-	var ticks := net.clock.advance(delta)
-	for i in range(ticks):
-		if net.clock.is_synced() and local_id != 0:
-			bridge.client_tick(net.clock.input_tick() - (ticks - 1 - i), intent)
+	_native.call("client_physics", self, delta)
 
 
 func _process(_delta: float) -> void:
@@ -302,27 +291,11 @@ func _process(_delta: float) -> void:
 	_hud.text = "\n".join(lines) if not lines.is_empty() else "Joining..."
 
 
-## Where the player wants to go, length 0..1: keys, or a finger (or a held mouse button).
+## Where the player wants to go, length 0..1: [member steer], keys, or a finger (or a held mouse button). Zero while
+## the platform blocks input: typing is not steering (keys are polled, and a focused chat line does not stop that),
+## nor is a menu, nor is the cover up.
 func _intent() -> Vector2:
-	# Typing is not steering (keys are polled, and a focused chat line does not stop that:
-	# typing "sad" walked the player down and left), nor is a menu, nor is the cover up.
-	if platform.is_input_blocked():
-		return Vector2.ZERO
-	if steer.is_valid():
-		return steer.call()
-	var keys := Vector2(_held(KEY_D, KEY_RIGHT) - _held(KEY_A, KEY_LEFT), _held(KEY_S, KEY_DOWN) - _held(KEY_W, KEY_UP))
-	if keys != Vector2.ZERO:
-		return keys.normalized()
-	var me: TplGame.Player = game.player(local_id)
-	if _touching and me != null:
-		var toward := view.to_arena(_touch_at) - me.position
-		if toward.length() > TplGame.PLAYER_RADIUS * 0.5:
-			return toward.normalized()
-	return Vector2.ZERO
-
-
-func _held(key: Key, other: Key) -> float:
-	return 1.0 if Input.is_physical_key_pressed(key) or Input.is_physical_key_pressed(other) else 0.0
+	return _native.call("intent", self, TplGame.PLAYER_RADIUS)
 
 
 func _unhandled_input(event: InputEvent) -> void:

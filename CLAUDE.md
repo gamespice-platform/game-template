@@ -17,7 +17,7 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first (and the addon index `~/godot
 
 | Path | What |
 | --- | --- |
-| `game/tpl_game.gd` | the whole game's rules; movement and collection run natively (gs-sim `GSSimCoinGrab`); `step` is static and pure (what prediction runs) |
+| `game/tpl_game.gd` | the whole game's rules; movement and collection run natively (gs-sim `GSSimCoinGrab`), as do the client's intent, frame ticks, input packet and the view's drawing (`GSSimCoinClient`); `step` is static and pure (what prediction runs) |
 | `game/tpl_arenas.gd` | the maps, as data: id, name, size, coin count, floor; what M lists |
 | `game/tpl_workshop.gd`, `provides.json` | Workshop maps, solo only: `accepts` map kind `coin_arena`; a pack map's `scene` is a JSON arena document read into `TplArenas.workshop`, played through `change_arena` |
 | `game/tpl_module.gd`, `tpl_server.gd` | the thin `GSGameModule` (plus the arena vote and the M menu's server half) and the server scene |
@@ -54,7 +54,7 @@ Every suite shares `examples/suite.gd`: sections entered against sections comple
 
 - Keep it small: a feature a newcomer does not need on day one goes in the README as a next step, not in the code.
 - No `class_name`; every `res://` string naming the game's own files through `TplPaths.rebase()`; `extends`/`preload`/scene paths relative. [design](docs/design.md#the-pack-rules-enforced-in-three-places)
-- Per-tick, per-player code is Rust, never GDScript: this template's is gs-sim's `GSSimCoinGrab` (one call for all players, no GDScript twin). [design](docs/design.md#the-shape-and-why-each-piece-is-the-one-it-is)
+- Per-tick, per-player code is Rust, never GDScript: this template's is gs-sim's `GSSimCoinGrab` (one call for all players) and `GSSimCoinClient` (the client's frame, input and drawing), no GDScript twin; only the HUD stays script. [design](docs/design.md#the-shape-and-why-each-piece-is-the-one-it-is)
 - `TplGame.step` is pure; nothing that differs between machines may reach it, and the client predicts with the decoded input. [design](docs/design.md#the-shape-and-why-each-piece-is-the-one-it-is)
 - A player this machine simulates (your own connected, everybody offline) is drawn at `Player.drawn_position(alpha)`, between its last two ticks; connected the alpha is the clock's `render_alpha` (by name), not the engine's fraction. Anything new that moves once a tick and is drawn gets the same. [design](docs/design.md#the-shape-and-why-each-piece-is-the-one-it-is)
 - Every input packet carries the last `INPUT_COPIES` commands; the server skips copies at or below `last_consumed_tick`. [design](docs/design.md#the-shape-and-why-each-piece-is-the-one-it-is)

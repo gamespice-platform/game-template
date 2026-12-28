@@ -46,6 +46,9 @@ var _nets: Dictionary = {}
 var _grab: Object = TplGame.make_rules()
 var _work: Object = ClassDB.instantiate(&"GSSimNetPlayerWork")
 
+## Builds and sends a client tick's input, natively.
+var _client: Object = ClassDB.instantiate(&"GSSimCoinClient")
+
 
 ## The netcode's numbers. One function for both ends, so they cannot disagree.
 static func net_config(tick_rate: int) -> GSNetConfig:
@@ -66,6 +69,7 @@ func attach(p_game: TplGame, p_net: GSNetManager) -> GSResult:
 	net = p_net
 	_work.call("input_by", _grab, &"input", false)
 	_work.call("step_by", _grab, &"simulate", game)
+	_client.call("wire", TplCommand, GSNetWriter, GSNetReader, GSNetInput)
 	net.send_fn = _send
 
 	# The direction is enforced on receipt, against the transport's idea of the sender.
@@ -227,12 +231,7 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> void:
 	# Each is buffered for its tick; GameSpice Net sanitises on the one path every input takes.
 	# A copy of an already simulated tick is skipped: the buffer would count it LATE, and that
 	# count is how an operator spots a lagging client. The newest is always pushed.
-	var buffer := net.input_buffer_for(peer_id)
-	var newest := commands[commands.size() - 1]
-	for command in commands:
-		if command != newest and command.tick <= buffer.last_consumed_tick():
-			continue
-		buffer.push(command)
+	net.input_buffer_for(peer_id).push_batch(commands)
 
 
 func receive_request(peer_id: int, payload: PackedByteArray) -> void:
@@ -252,35 +251,10 @@ func ask_ready() -> void:
 	net.send(TplRequest.new(TplRequest.Ask.READY), 1)
 
 
-## One client tick: send the intent, then predict with exactly what the server will read.
+## One client tick, natively: send the intent with the [constant INPUT_COPIES] - 1 commands before it, then predict
+## with exactly what the server will read (the decoded, quantised value).
 func client_tick(tick: int, intent: Vector2) -> void:
-	var command := TplCommand.new()
-	command.tick = tick
-	command.delta = net.clock.tick_duration()
-	command.move = intent
-
-	# Decoded again before it is kept or predicted with: the server simulates the quantised
-	# value. Kept as decoded, NOT sanitised, because it is resent as a copy and a decoded value
-	# encodes back to the same bits; TplGame.step bounds the length itself.
-	var bytes := GSNetWriter.new()
-	command.write(bytes)
-	var sent := TplCommand.new()
-	sent.read(GSNetReader.new(bytes.to_bytes()))
-	net.local_inputs().push(sent)
-
-	# The commands before this one come from the replay history GameSpice Net already keeps for
-	# reconciliation; this one goes last whatever the history did with it.
-	var copies: Array = Array(net.local_inputs().recent(INPUT_COPIES - 1, tick - 1))
-	copies.append(sent)
-	var batch := GSNetWriter.new()
-	GSNetInput.write_batch(batch, copies)
-	var payload := net.encode_ack()
-	payload.append_array(batch.to_bytes())
-	link.send_input(payload)
-	var me: TplGame.Player = game.player(local_id)
-	if me != null:
-		me.intent = sent.move
-	net.client_tick(tick)
+	_client.call("client_tick", self, tick, intent, INPUT_COPIES)
 
 
 ## Client side, once a frame after [method GSNetManager.interpolate_frame]: every player takes what the netcode holds,
