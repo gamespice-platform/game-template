@@ -3,6 +3,7 @@
 ## The shape, and why each piece is the one it is
 
 - **`TplGame` is the whole game, and the same class runs everywhere**: authoritative on a dedicated server and offline, a mirror on a connected client that only moves its own player. A second single-player copy of the rules would be a second game to keep in step.
+- **What runs per player per tick is native.** GameSpice Sim's `GSSimCoinGrab` moves and collects; GameSpice Net calls it through `GSSimNetPlayerWork`, so a server runs every player in one pass on the first simulate of a tick (all inputs are applied before it). The rules around it (`can_be_harmed`, `_free_spot`, the signals) stay in `TplGame` and are called only when a coin is touched. There is no GDScript twin.
 - **`TplGame.step` is static and pure, because it is what prediction runs.** The server and the owning client call it with the same input for the same delta and agree. Nothing that differs between machines may reach it.
 - **The module is a thin `GSGameModule`.** The netcode's four load-bearing settings, the seal, the roster, the tick and the reverse teardown are GameSpice Game's; the template must not show a newcomer a second copy. The tick rate is `Engine.physics_ticks_per_second`, which the server set from `sv_tickrate`, because the module's tick IS the physics frame.
 - **The bridge is the only file that names the game and GameSpice Net.** Four things cross the wire, all through one `@rpc` node (`TplLink`) under the node named `Server` on each end: snapshots, inputs, events and requests.

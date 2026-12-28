@@ -35,6 +35,8 @@
 /addons/gs_leaderboard
 /addons/gs_loadout
 /addons/gs_cloud
+# bootstrap-natives: gs-sim v0.2.54
+/addons/gs_sim
 
 # Where gs-ci's resolve-deps.sh clones the addons above, when you use it instead of
 # gs-bootstrap.

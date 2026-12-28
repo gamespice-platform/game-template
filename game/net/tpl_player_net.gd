@@ -1,14 +1,19 @@
 extends GSNetBehaviour
 
-const TplCommand := preload("tpl_command.gd")
 const TplGame := preload("../tpl_game.gd")
 
 ## One player, as the netcode sees them, the same script everywhere: the server moves them and
 ## collects coins; the owning client predicts ahead (GameSpice Net rewinds and replays); every other
 ## client only receives and interpolates.
+## [b]None of it runs in script[/b]: GameSpice Net calls its [code]GSSimNetPlayerWork[/code] natively ([member work]),
+## which hands the input and the tick to GameSpice Sim's [code]GSSimCoinGrab[/code]. The two methods below are what a
+## subclass overrides; one that does is called instead.
 
 var game: TplGame = null
 var player: TplGame.Player = null
+
+## The bridge's [code]GSSimNetPlayerWork[/code], set before this enters the tree.
+var work: Object = null
 
 # Replicated. GameSpice Net sends only what changed since what each client confirmed.
 var net_x: float = 0.0
@@ -18,60 +23,20 @@ var net_score: int = 0
 
 ## What replicates, and how precisely: sixteen bits over 1280 units is two hundredths of a
 ## unit, far below a pixel. A server and its clients always mount the same version of this
-## file, so a field can be added anywhere; declare it, and copy it in the three methods below.
+## file, so a field can be added anywhere; declare it here, and copy it in `GSSimCoinGrab`
+## (`simulate` and `present`).
 func _register_net_vars() -> void:
 	replicate(&"net_x", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, TplGame.ARENA.x).bits(16).interpolated()
 	replicate(&"net_y", GSNetVar.Type.FLOAT_RANGE).range_of(0.0, TplGame.ARENA.y).bits(16).interpolated()
 	replicate(&"net_score", GSNetVar.Type.UINT).bits(16)
+	use_net_work(work, "tpl_player_net.gd")
 
 
 ## One tick of the owner's intent. On the server it has already been sanitised.
 func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var command := input as TplCommand
-	if command != null and player != null:
-		player.intent = command.move
+	work.call("apply_input", self, input)
 
 
 ## One tick, on whichever machine may simulate this player.
-func _net_simulate(_tick: int, delta: float) -> void:
-	if player == null:
-		return
-
-	game.move(player, delta)
-	# Only the server collects: a client reaching a coin first on its own screen is not proof.
-	if identity.is_authoritative:
-		game.collect(player)
-
-	net_x = player.position.x
-	net_y = player.position.y
-	net_score = player.score
-	_place()
-
-
-## A snapshot arrived. For the local player this is the rewind half of prediction: the
-## server's answer is adopted and GameSpice Net replays the unacknowledged inputs on top of it.
-func _net_state_applied(_tick: int) -> void:
-	if player == null:
-		return
-
-	player.position = Vector2(net_x, net_y)
-	player.score = net_score
-	# Not the node, on a predicted player: GameSpice Net reads the node to measure how wrong the
-	# prediction was, and the server's answer written there first would hide the answer.
-	if not identity.is_predicted():
-		_place()
-
-
-## Every frame, for everybody else: the smoothed position between snapshots. Without it a
-## remote player moves in snapshot-sized steps while the smooth value sits unread.
-func _net_interpolated(_tick: int) -> void:
-	if player != null:
-		player.position = Vector2(net_x, net_y)
-		_place()
-
-
-## The node follows the player, because GameSpice Net reads the node to judge distance and error.
-func _place() -> void:
-	var node := identity.entity as Node2D if identity != null else null
-	if node != null:
-		node.position = player.position
+func _net_simulate(tick: int, delta: float) -> void:
+	work.call("simulate", self, tick, delta)

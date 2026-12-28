@@ -3,6 +3,9 @@ extends Node
 ## The whole game: the rules and the state they act on; everything else feeds or draws it.
 ## [b]One class everywhere[/b]: a server's copy decides ([member authoritative]); a connected client's is a mirror that
 ## only predicts its own player; an offline one is alone. Nothing needs a window, so `headless_rules.tscn` runs all of it.
+## [b]What runs per player per tick is Rust[/b] (GameSpice Sim's `GSSimCoinGrab`): movement and collection. This script
+## holds the rules around them (who may be harmed, where a coin reappears, the signals), which Rust calls when a coin is
+## touched. Write your game's own per-tick code the same way: natively, one call for all players.
 
 const TplArenas := preload("tpl_arenas.gd")
 const TplConfig := preload("tpl_config.gd")
@@ -105,6 +108,16 @@ var harm_gate: Callable = Callable()
 
 var _rng := RandomNumberGenerator.new()
 
+## Movement and collection, natively. Stateless as used here; [TplBridge] makes its own for a server's ticks.
+static var _rules: Object = make_rules()
+
+
+## A new native of the game's per-tick rules, told the constants above.
+static func make_rules() -> Object:
+	var rules: Object = ClassDB.instantiate(&"GSSimCoinGrab")
+	rules.call("setup", PLAYER_SPEED, PLAYER_RADIUS, COIN_RADIUS)
+	return rules
+
 
 func _ready() -> void:
 	if register_service:
@@ -176,40 +189,23 @@ func player(id: int) -> Player:
 ## [b]Static and pure, and that is the whole of client prediction[/b]: the owning client runs it on the server's input.
 ## Nothing that differs between machines (the clock, `randf()`, another player) may reach it.
 static func step(from: Vector2, intent: Vector2, delta: float, walls: Vector2 = ARENA) -> Vector2:
-	var moved := from + intent.limit_length(1.0) * PLAYER_SPEED * delta
-	var edge := Vector2(PLAYER_RADIUS, PLAYER_RADIUS)
-	return moved.clamp(edge, walls - edge)
+	return _rules.call("step", from, intent, delta, walls)
 
 
 ## One tick of [param who]'s movement, remembering where it began for [method Player.drawn_position].
 ## On a client's own player this runs again for every tick GameSpice Net replays after a correction,
 ## so what is remembered is the last replayed tick's, which is the one on screen.
 func move(who: Player, delta: float) -> void:
-	who.drawn_two_back = who.drawn_from
-	who.drawn_from = who.position
-	who.position = step(who.position, who.intent, delta, size)
+	_rules.call("move_player", who, delta, size)
 
 
 ## Collects the first coin [param who] is touching; returns its index, or -1. Only the
 ## authority collects: a client that did would show a score the server may then take back.
+## [b]The choke point[/b] is [method can_be_harmed]: it is the one place the game does anything to the world on a
+## player's behalf, and the native asks it before a coin is taken. Ask it wherever YOUR hazards or rewards act; a
+## player behind their loading cover can neither be harmed nor take anything (README "Add your own hazards").
 func collect(who: Player) -> int:
-	if not authoritative:
-		return -1
-	# THE CHOKE POINT: the one place the game does anything to the world on a player's behalf.
-	# Add the same line wherever YOUR hazards or rewards act; a player behind their loading cover
-	# can neither be harmed nor take anything (README "Add your own hazards").
-	if not can_be_harmed(who.id):
-		return -1
-	for i in range(coins.size()):
-		if who.position.distance_to(coins[i]) > PLAYER_RADIUS + COIN_RADIUS:
-			continue
-		who.score += config.coin_value
-		collected += 1
-		coins[i] = _free_spot()
-		coin_moved.emit(i, coins[i])
-		scored.emit(who.id, who.score)
-		return i
-	return -1
+	return _rules.call("collect", self, who)
 
 
 ## Whether [param player_id] is in play: false while their client is behind its loading cover
@@ -219,13 +215,10 @@ func can_be_harmed(player_id: int) -> bool:
 	return not harm_gate.is_valid() or bool(harm_gate.call(player_id))
 
 
-## One tick for everybody, offline. On a server the netcode runs [method move] and
-## [method collect] per player instead, inside its own tick.
+## One tick for everybody: move, then collect, in one native call. A server runs the same native pass inside the
+## netcode's tick (see [TplPlayerNet]).
 func tick(delta: float) -> void:
-	for id: int in players:
-		var who: Player = players[id]
-		move(who, delta)
-		collect(who)
+	_rules.call("tick", self, delta)
 
 
 ## A random spot not under anybody, so a coin never reappears already collected.

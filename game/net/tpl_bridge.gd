@@ -41,6 +41,11 @@ var _ready_peers: Dictionary = {}
 ## player id -> TplPlayerNet, on both ends.
 var _nets: Dictionary = {}
 
+## Every player's input and tick, natively: the netcode's per-player calls go to [member _work], which hands them to
+## this bridge's own [code]GSSimCoinGrab[/code], so a server runs all players in one pass.
+var _grab: Object = TplGame.make_rules()
+var _work: Object = ClassDB.instantiate(&"GSSimNetPlayerWork")
+
 
 ## The netcode's numbers. One function for both ends, so they cannot disagree.
 static func net_config(tick_rate: int) -> GSNetConfig:
@@ -59,6 +64,8 @@ static func net_config(tick_rate: int) -> GSNetConfig:
 func attach(p_game: TplGame, p_net: GSNetManager) -> GSResult:
 	game = p_game
 	net = p_net
+	_work.call("input_by", _grab, &"input", false)
+	_work.call("step_by", _grab, &"simulate", game)
 	net.send_fn = _send
 
 	# The direction is enforced on receipt, against the transport's idea of the sender.
@@ -276,6 +283,12 @@ func client_tick(tick: int, intent: Vector2) -> void:
 	net.client_tick(tick)
 
 
+## Client side, once a frame after [method GSNetManager.interpolate_frame]: every player takes what the netcode holds,
+## the smoothed position of a remote one and the server's score.
+func present() -> void:
+	_grab.call("present", _nets)
+
+
 func receive_snapshot(payload: PackedByteArray) -> void:
 	if rtt_source.is_valid():
 		net.stats.note_rtt(float(rtt_source.call()))
@@ -345,6 +358,10 @@ func _spawn(who: TplGame.Player, owner_peer: int) -> GSNetIdentity:
 	var behaviour := TplPlayerNet.new()
 	behaviour.game = game
 	behaviour.player = who
+	behaviour.work = _work
+	behaviour.net_x = who.position.x
+	behaviour.net_y = who.position.y
+	behaviour.net_score = who.score
 	root.add_child(behaviour)
 
 	# After the behaviour: an identity collects its behaviours when it enters the tree.
