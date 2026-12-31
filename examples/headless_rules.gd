@@ -28,15 +28,15 @@ func _ready() -> void:
 
 	section("moving")
 	var from := TplGame.ARENA * 0.5
-	check(is_equal_approx(TplGame.step(from, Vector2.RIGHT, 1.0).x - from.x, TplGame.PLAYER_SPEED),
+	check(is_equal_approx(game._rules.step(from, Vector2.RIGHT, 1.0, TplGame.ARENA).x - from.x, TplGame.PLAYER_SPEED),
 		"a second of full right is PLAYER_SPEED units")
-	var diagonal := TplGame.step(from, Vector2(1.0, 1.0), 0.1).distance_to(from)
+	var diagonal := game._rules.step(from, Vector2(1.0, 1.0), 0.1, TplGame.ARENA).distance_to(from)
 	check(is_equal_approx(diagonal, TplGame.PLAYER_SPEED * 0.1),
 		"a diagonal is no faster than a straight line (%.2f)" % diagonal)
-	check(TplGame.step(Vector2.ZERO, Vector2(-1.0, -1.0), 5.0) == Vector2.ONE * TplGame.PLAYER_RADIUS,
+	check(game._rules.step(Vector2.ZERO, Vector2(-1.0, -1.0), 5.0, TplGame.ARENA) == Vector2.ONE * TplGame.PLAYER_RADIUS,
 		"nobody leaves the arena")
 	# What prediction rests on: the same input from the same place gives the same place.
-	check(TplGame.step(from, Vector2(0.3, -0.7), 1.0 / 60.0) == TplGame.step(from, Vector2(0.3, -0.7), 1.0 / 60.0),
+	check(game._rules.step(from, Vector2(0.3, -0.7), 1.0 / 60.0, TplGame.ARENA) == game._rules.step(from, Vector2(0.3, -0.7), 1.0 / 60.0, TplGame.ARENA),
 		"a step is a pure function of where you were, what you pressed and for how long")
 	done()
 
@@ -117,7 +117,7 @@ func _arenas(game: TplGame, who: TplGame.Player) -> void:
 		"and lays the new arena's own coins inside its walls (%d)" % game.coins.size())
 	check(pocket.grow(-TplGame.PLAYER_RADIUS + 0.01).has_point(who.position) and who.score == 0,
 		"a player outside the new walls is moved inside, and every score starts again")
-	check(TplGame.step(who.position, Vector2.RIGHT, 5.0, game.size).x == game.size.x - TplGame.PLAYER_RADIUS,
+	check(game._rules.step(who.position, Vector2.RIGHT, 5.0, game.size).x == game.size.x - TplGame.PLAYER_RADIUS,
 		"and the new walls stop a player")
 	check(not game.change_arena(&"nowhere").ok and game.arena["id"] == &"pocket", "an arena that does not exist is refused")
 	var rows := TplArenas.rows(&"pocket")

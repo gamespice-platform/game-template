@@ -84,7 +84,7 @@ var coins: Array[Vector2] = []
 ## The arena being played: a row of [code]tpl_arenas.gd[/code]'s list.
 var arena: Dictionary = TplArenas.find(TplArenas.DEFAULT)
 
-## Its size, which is where [method step] stops a player. The arena's top-left corner is 0, 0.
+## Its size, which is where a player is stopped. The arena's top-left corner is 0, 0.
 var size: Vector2 = arena["size"]
 
 var collected: int = 0
@@ -161,15 +161,6 @@ func remove_player(id: int) -> void:
 
 func player(id: int) -> Player:
 	return players.get(id)
-
-
-## Where somebody at [param from] ends up after one tick of [param intent], within [param walls].
-## [b]Static and pure, and that is the whole of client prediction[/b]: the owning client runs it on the server's input.
-## Nothing that differs between machines (the clock, `randf()`, another player) may reach it.
-static func step(from: Vector2, intent: Vector2, delta: float, walls: Vector2 = ARENA) -> Vector2:
-	var moved := from + intent.limit_length(1.0) * PLAYER_SPEED * delta
-	var edge := Vector2(PLAYER_RADIUS, PLAYER_RADIUS)
-	return moved.clamp(edge, walls - edge)
 
 
 func move(who: Player, delta: float) -> void:

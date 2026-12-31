@@ -26,8 +26,3 @@ func gesture(player_id: int, id: StringName, seconds: float) -> void:
 		_gestures.erase(player_id)
 		return
 	_gestures[player_id] = [String(id).replace("_", " "), Time.get_ticks_msec() + int(seconds * 1000.0)]
-
-
-## Where a point on the screen is in the arena. For touch.
-func to_arena(screen: Vector2) -> Vector2:
-	return (screen - position) / scale.x
