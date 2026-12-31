@@ -21,5 +21,6 @@ static func asks_fit() -> bool:
 	return int(Ask.values().max()) < (1 << KIND_BITS)
 
 
+@warning_ignore("native_method_override")
 func _type_name() -> StringName:
 	return REQUEST

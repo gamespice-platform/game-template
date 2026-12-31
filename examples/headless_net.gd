@@ -539,6 +539,7 @@ func _test_a_lost_input() -> void:
 class RecordingLink extends "res://game/net/tpl_link.gd":
 	var sent: Array = []
 
+	@warning_ignore("native_method_override")
 	func send_input(payload: PackedByteArray) -> void:
 		sent.append(payload)
 

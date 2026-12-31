@@ -90,7 +90,7 @@ func _build_progress() -> void:
 		stats_feed.open_sessions = false
 	var _cvar := bind_stats_report(progress.set_reporting)
 	(game as TplGame).scored.connect(_on_scored)
-	progress.earned.connect(_on_earned)
+	progress.earned.connect(_on_title_earned)
 
 
 func _on_scored(player_id: int, score: int) -> void:
@@ -100,7 +100,7 @@ func _on_scored(player_id: int, score: int) -> void:
 	progress.collected(StringName(str(player_id)), score - before if score >= before else score, score)
 
 
-func _on_earned(player_id: StringName, title: String, _points: int) -> void:
+func _on_title_earned(player_id: StringName, title: String, _points: int) -> void:
 	var session := server.session_by_userid(String(player_id).to_int())
 	if session == null:
 		return
