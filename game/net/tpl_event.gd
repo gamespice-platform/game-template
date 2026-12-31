@@ -37,9 +37,3 @@ var _kind_limit: int = 6
 ## headless_net reads this, so the kind that outgrows the field fails a suite.
 static func fits() -> bool:
 	return int(Kind.values().max()) < (1 << KIND_BITS)
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= Kind.size():
-		return GSResult.fail(GSError.CODE_INVALID, "Unknown event kind %d." % kind)
-	return GSResult.success(true)

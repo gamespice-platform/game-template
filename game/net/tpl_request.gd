@@ -23,9 +23,3 @@ static func asks_fit() -> bool:
 
 func _type_name() -> StringName:
 	return REQUEST
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= Ask.size():
-		return GSResult.fail(GSError.CODE_INVALID, "Unknown ask %d." % kind)
-	return GSResult.success(true)
