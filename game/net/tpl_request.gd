@@ -11,6 +11,11 @@ enum Ask { READY }
 
 
 
+func _init(p_kind: int = 0, p_body: PackedByteArray = PackedByteArray()) -> void:
+	super(p_kind, p_body)
+	_kind_limit = 1
+
+
 ## Whether every [enum Ask] fits in the [constant KIND_BITS] this shares with [TplEvent].
 static func asks_fit() -> bool:
 	return int(Ask.values().max()) < (1 << KIND_BITS)

@@ -1,4 +1,6 @@
-extends Node
+extends GSSimTplBridge
+
+const _io_result := GSResult
 
 const TplCommand := preload("tpl_command.gd")
 const TplEvent := preload("tpl_event.gd")
@@ -99,18 +101,6 @@ func open_link(parent: Node) -> void:
 	GSGameLink.attach(link, parent, self, TplLink.NODE_NAME)
 
 
-## Every byte GameSpice Net sends leaves here. Snapshots are its only unreliable traffic.
-func _send(peer_id: int, payload: PackedByteArray, delivery: int) -> void:
-	if link == null:
-		return
-	if delivery == GSNetMessage.Delivery.UNRELIABLE:
-		link.send_snapshot(peer_id, payload)
-	elif net.is_server:
-		link.send_event(peer_id, payload)
-	else:
-		link.send_request(payload)
-
-
 ## Somebody finished joining. [param player_id] is their session's userid, which survives a
 ## reconnect where a peer id does not.
 func add_player(peer_id: int, player_id: int, display_name: String) -> GSResult:
@@ -141,13 +131,6 @@ func remove_peer(peer_id: int) -> void:
 			_tell(peer, TplEvent.Kind.DESPAWN, body.to_bytes())
 	if net.peers().has(peer_id):
 		net.remove_peer(peer_id)
-
-
-## One authoritative tick. GameSpice Net applies each peer's input, simulates every player (see
-## TplPlayerNet._net_simulate) and sends a snapshot when one is due.
-func server_tick(tick: int) -> void:
-	_tick = tick
-	net.server_tick(tick)
 
 
 ## The peer can receive now: who it is, where the coins are, and who is here.
@@ -184,18 +167,6 @@ func _on_arena_changed(_id: StringName) -> void:
 		_tell_arena(peer)
 
 
-func _on_coin_moved(index: int, spot: Vector2) -> void:
-	var body := GSNetWriter.new()
-	body.write_uint(index, 8)
-	_write_spot(body, spot)
-	for peer: int in _ready_peers:
-		_tell(peer, TplEvent.Kind.COIN, body.to_bytes())
-
-
-func _tell(peer_id: int, kind: int, body: PackedByteArray) -> void:
-	net.send(TplEvent.new(kind, body), peer_id)
-
-
 func _spawn_body(player_id: int) -> PackedByteArray:
 	var behaviour: TplPlayerNet = _nets[player_id]
 	var body := GSNetWriter.new()
@@ -204,125 +175,6 @@ func _spawn_body(player_id: int) -> PackedByteArray:
 	body.write_varint(player_id)
 	body.write_string(behaviour.player.name, 64)
 	return body.to_bytes()
-
-
-func receive_input(peer_id: int, payload: PackedByteArray) -> void:
-	if payload.size() <= ACK_BYTES or not net.peers().has(peer_id):
-		return
-	net.receive_ack_payload(peer_id, payload.slice(0, ACK_BYTES))
-	# This tick's command and the copies before it (see INPUT_COPIES), oldest first.
-	var commands := GSNetInput.read_batch(
-		GSNetReader.new(payload.slice(ACK_BYTES)),
-		func() -> GSNetInput: return TplCommand.new()
-	)
-	if commands.is_empty():
-		return
-	# Each is buffered for its tick; GameSpice Net sanitises on the one path every input takes.
-	# A copy of an already simulated tick is skipped: the buffer would count it LATE, and that
-	# count is how an operator spots a lagging client. The newest is always pushed.
-	var buffer := net.input_buffer_for(peer_id)
-	var newest := commands[commands.size() - 1]
-	for command in commands:
-		if command != newest and command.tick <= buffer.last_consumed_tick():
-			continue
-		buffer.push(command)
-
-
-func receive_request(peer_id: int, payload: PackedByteArray) -> void:
-	net.receive(payload, peer_id)
-
-
-func _on_request(message: GSNetMessage) -> void:
-	var request := message as TplRequest
-	if request != null and request.kind == TplRequest.Ask.READY:
-		_ready_peers[request.sender_peer_id] = true
-		if _player_of_peer.has(request.sender_peer_id):
-			_admit(request.sender_peer_id)
-
-
-## Tells the server this client's scene exists. Once, after the join has finished.
-func ask_ready() -> void:
-	net.send(TplRequest.new(TplRequest.Ask.READY), 1)
-
-
-## One client tick: send the intent, then predict with exactly what the server will read.
-func client_tick(tick: int, intent: Vector2) -> void:
-	var command := TplCommand.new()
-	command.tick = tick
-	command.delta = net.clock.tick_duration()
-	command.move = intent
-
-	# Decoded again before it is kept or predicted with: the server simulates the quantised
-	# value. Kept as decoded, NOT sanitised, because it is resent as a copy and a decoded value
-	# encodes back to the same bits; TplGame.step bounds the length itself.
-	var bytes := GSNetWriter.new()
-	command.write(bytes)
-	var sent := TplCommand.new()
-	sent.read(GSNetReader.new(bytes.to_bytes()))
-	net.local_inputs().push(sent)
-
-	# The commands before this one come from the replay history GameSpice Net already keeps for
-	# reconciliation; this one goes last whatever the history did with it.
-	var copies: Array = Array(net.local_inputs().recent(INPUT_COPIES - 1, tick - 1))
-	copies.append(sent)
-	var batch := GSNetWriter.new()
-	GSNetInput.write_batch(batch, copies)
-	var payload := net.encode_ack()
-	payload.append_array(batch.to_bytes())
-	link.send_input(payload)
-	var me: TplGame.Player = game.player(local_id)
-	if me != null:
-		me.intent = sent.move
-	net.client_tick(tick)
-
-
-func receive_snapshot(payload: PackedByteArray) -> void:
-	if rtt_source.is_valid():
-		net.stats.note_rtt(float(rtt_source.call()))
-	net.receive_snapshot(payload)
-
-
-func receive_event(payload: PackedByteArray) -> void:
-	net.receive(payload, 1)
-
-
-func _on_event(message: GSNetMessage) -> void:
-	var event := message as TplEvent
-	var reader := GSNetReader.new(event.body)
-	match event.kind:
-		TplEvent.Kind.HELLO:
-			local_id = reader.read_varint()
-			var tick := reader.read_uint(32)
-			_adopt_rates(reader.read_uint(8), reader.read_uint(8))
-			net.clock.sync_from_server(tick, float(rtt_source.call()) if rtt_source.is_valid() else 0.0)
-			hello_received.emit(local_id)
-		TplEvent.Kind.ARENA:
-			var id := reader.read_string(64)
-			if reader.ok():
-				game.use_arena(StringName(id))
-		TplEvent.Kind.COINS:
-			game.coins.clear()
-			for _i in range(reader.read_uint(8)):
-				game.coins.append(_read_spot(reader))
-		TplEvent.Kind.COIN:
-			var index := reader.read_uint(8)
-			var spot := _read_spot(reader)
-			if index < game.coins.size():
-				game.coins[index] = spot
-		TplEvent.Kind.SPAWN:
-			var net_id := reader.read_varint()
-			var owner_peer := reader.read_varint()
-			var player_id := reader.read_varint()
-			var display_name := reader.read_string(64)
-			if reader.ok() and not _nets.has(player_id):
-				var who: TplGame.Player = game.add_player(player_id, display_name)
-				net.registry.register(_spawn(who, owner_peer), net_id, net.clock.tick, net.config)
-		TplEvent.Kind.DESPAWN:
-			var gone := reader.read_varint()
-			for player_id: int in _nets.keys():
-				if (_nets[player_id] as TplPlayerNet).identity.net_id == gone:
-					_despawn(player_id)
-					game.remove_player(player_id)
 
 
 ## The server's rates, which are its operator's (`sv_tickrate`). The engine's physics rate
@@ -376,11 +228,6 @@ func _despawn(player_id: int) -> int:
 static func _write_spot(writer: GSNetWriter, spot: Vector2) -> void:
 	writer.write_float_range(spot.x, 0.0, TplGame.ARENA.x, 16)
 	writer.write_float_range(spot.y, 0.0, TplGame.ARENA.y, 16)
-
-
-static func _read_spot(reader: GSNetReader) -> Vector2:
-	var x := reader.read_float_range(0.0, TplGame.ARENA.x, 16)
-	return Vector2(x, reader.read_float_range(0.0, TplGame.ARENA.y, 16))
 
 
 func describe_lines() -> PackedStringArray:

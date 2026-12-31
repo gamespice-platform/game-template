@@ -29,14 +29,7 @@ func _type_name() -> StringName:
 	return NAME
 
 
-func _write(writer: GSNetWriter) -> void:
-	writer.write_uint(kind, KIND_BITS)
-	writer.write_bytes(body)
-
-
-func _read(reader: GSNetReader) -> void:
-	kind = reader.read_uint(KIND_BITS)
-	body = reader.read_bytes(MAX_BODY)
+var _kind_limit: int = 6
 
 
 ## Whether every [enum Kind] fits in [constant KIND_BITS]. The writer masks a value to its

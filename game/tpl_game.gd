@@ -1,4 +1,4 @@
-extends Node
+extends GSSimTplGame
 
 ## The whole game: the rules and the state they act on; everything else feeds or draws it.
 ## [b]One class everywhere[/b]: a server's copy decides ([member authoritative]); a connected client's is a mirror that
@@ -52,24 +52,15 @@ class Player:
 	var drawn_from: Vector2 = Vector2(NAN, NAN)
 	var drawn_two_back: Vector2 = Vector2(NAN, NAN)
 
-	## Where to DRAW them, [param alpha] of the way through their last tick. A player simulated here moves once a tick
-	## but is drawn more often, so between the last tick's start and end; alpha outside 0..1 (a frame with no tick,
-	## or two) extends along the last step. Somebody else's player is already smoothed by the netcode.
 	func drawn_position(alpha: float) -> Vector2:
-		if not drawn_from.is_finite():
-			return position
-		var step := position - drawn_from
-		# More than a body's width in one tick is a teleport (a new arena, a correction),
-		# never motion to draw through.
-		if step.length() > PLAYER_RADIUS * 2.0:
-			return position
-		if alpha > 1.0:
-			return position + step * minf(alpha - 1.0, 1.0)
-		if alpha < 0.0:
-			if not drawn_two_back.is_finite():
-				return drawn_from
-			return drawn_two_back.lerp(drawn_from, maxf(alpha + 1.0, 0.0))
-		return drawn_from.lerp(position, alpha)
+		return GSSimTplGame.drawn(self, alpha)
+
+
+var _rules := GSSimCoinGrab.new()
+
+
+func _init() -> void:
+	_rules.setup(PLAYER_SPEED, PLAYER_RADIUS, COIN_RADIUS)
 
 
 ## Whether this copy decides things. See the class note.
@@ -181,35 +172,8 @@ static func step(from: Vector2, intent: Vector2, delta: float, walls: Vector2 = 
 	return moved.clamp(edge, walls - edge)
 
 
-## One tick of [param who]'s movement, remembering where it began for [method Player.drawn_position].
-## On a client's own player this runs again for every tick GameSpice Net replays after a correction,
-## so what is remembered is the last replayed tick's, which is the one on screen.
 func move(who: Player, delta: float) -> void:
-	who.drawn_two_back = who.drawn_from
-	who.drawn_from = who.position
-	who.position = step(who.position, who.intent, delta, size)
-
-
-## Collects the first coin [param who] is touching; returns its index, or -1. Only the
-## authority collects: a client that did would show a score the server may then take back.
-func collect(who: Player) -> int:
-	if not authoritative:
-		return -1
-	# THE CHOKE POINT: the one place the game does anything to the world on a player's behalf.
-	# Add the same line wherever YOUR hazards or rewards act; a player behind their loading cover
-	# can neither be harmed nor take anything (README "Add your own hazards").
-	if not can_be_harmed(who.id):
-		return -1
-	for i in range(coins.size()):
-		if who.position.distance_to(coins[i]) > PLAYER_RADIUS + COIN_RADIUS:
-			continue
-		who.score += config.coin_value
-		collected += 1
-		coins[i] = _free_spot()
-		coin_moved.emit(i, coins[i])
-		scored.emit(who.id, who.score)
-		return i
-	return -1
+	move_player(who, delta)
 
 
 ## Whether [param player_id] is in play: false while their client is behind its loading cover
@@ -217,26 +181,6 @@ func collect(who: Player) -> int:
 ## the gate does not know: offline, and a bot, which never loads.
 func can_be_harmed(player_id: int) -> bool:
 	return not harm_gate.is_valid() or bool(harm_gate.call(player_id))
-
-
-## One tick for everybody, offline. On a server the netcode runs [method move] and
-## [method collect] per player instead, inside its own tick.
-func tick(delta: float) -> void:
-	for id: int in players:
-		var who: Player = players[id]
-		move(who, delta)
-		collect(who)
-
-
-## A random spot not under anybody, so a coin never reappears already collected.
-func _free_spot() -> Vector2:
-	var margin := COIN_RADIUS * 3.0
-	var spot := Vector2.ZERO
-	for _attempt in range(16):
-		spot = Vector2(_rng.randf_range(margin, size.x - margin), _rng.randf_range(margin, size.y - margin))
-		if players.values().all(func(who: Player) -> bool: return who.position.distance_to(spot) >= PLAYER_RADIUS * 3.0):
-			break
-	return spot
 
 
 ## A colour per player, the same on every machine because it comes from the id.
