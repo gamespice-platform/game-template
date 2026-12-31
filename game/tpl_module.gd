@@ -227,12 +227,6 @@ func _game_unload() -> void:
 		server.client_disconnected.disconnect(_on_left)
 
 
-## The vote's clock, on the server's tick.
-func _game_tick(_tick: int, delta: float) -> void:
-	if director != null:
-		director.advance(delta)
-
-
 ## This game's column on the Tab board. GameSpice Server already sends every player's name, ping
 ## and time connected; this adds the one thing only the game knows, per player.
 func _game_board_fields(session: Object) -> Dictionary:
