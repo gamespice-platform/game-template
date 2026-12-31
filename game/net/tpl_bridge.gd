@@ -106,7 +106,7 @@ func open_link(parent: Node) -> void:
 func add_player(peer_id: int, player_id: int, display_name: String) -> GSResult:
 	_player_of_peer[peer_id] = player_id
 	var who: TplGame.Player = game.add_player(player_id, display_name)
-	var registered := net.registry.register(_spawn(who, peer_id), 0, _tick, net.config)
+	var registered: GSResult = net.registry.register(_spawn(who, peer_id), 0, _tick, net.config)
 	if not registered.ok:
 		return registered
 	for peer: int in _ready_peers:
