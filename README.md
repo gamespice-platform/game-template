@@ -2,7 +2,7 @@ Start a multiplayer game for the [**GameSpice**](https://gamespice.net) platform
 
 The template is MIT licensed and was built with Claude Code. `tools/check.sh` runs its parse check and headless suites. It follows the same layout as the games in [Zee's Games](https://zeesgames.com), which are built on the GameSpice addons and run on live servers.
 
-It needs Godot 4.7 and a Linux or macOS shell for the tools (the game itself runs anywhere Godot does).
+It needs Godot 4.7+ and a Linux or macOS shell for the tools (the game itself runs anywhere Godot does).
 
 ## Install / Getting started
 
