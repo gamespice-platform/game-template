@@ -266,16 +266,3 @@ func _figure_of(peer_id: int) -> Figure:
 	figure.view = view
 	figure.player_id = player_id
 	return figure
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		_touching = (event as InputEventScreenTouch).pressed
-		_touch_at = (event as InputEventScreenTouch).position
-	elif event is InputEventScreenDrag:
-		_touch_at = (event as InputEventScreenDrag).position
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		_touching = (event as InputEventMouseButton).pressed
-		_touch_at = (event as InputEventMouseButton).position
-	elif event is InputEventMouseMotion and _touching:
-		_touch_at = (event as InputEventMouseMotion).position
