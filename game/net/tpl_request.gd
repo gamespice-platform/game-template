@@ -22,5 +22,5 @@ static func asks_fit() -> bool:
 
 
 @warning_ignore("native_method_override")
-func _type_name() -> StringName:
+func _type_name() -> StringName:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	return REQUEST

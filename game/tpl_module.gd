@@ -82,7 +82,7 @@ func _build_progress() -> void:
 	add_child(progress)
 	GSLog.result("tpl", "stats and achievements", progress.setup("user://tpl_achievements", false))
 	# The same key the Tab board's numbers are filed under: the account's, else the guest's.
-	progress.durable_key_fn = func(id: StringName) -> String:
+	progress.durable_key_fn = func(id: StringName) -> String:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session := server.session_by_userid(String(id).to_int())
 		return String(stats_feed.key_for(session)) if session != null and stats_feed != null else ""
 	# The progress tracker opens its own stats sessions.
@@ -119,7 +119,7 @@ func _bind_config(binder: GSGameConfigBinder) -> void:
 	workbench.name = "Workbench"
 	workbench.dedicated = DisplayServer.get_name() == "headless"
 	workbench.listen_host_fn = func() -> bool: return DisplayServer.get_name() != "headless"
-	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:
+	workbench.permit_fn = func(actor: Variant, flag: String) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return server != null and server.admins != null and actor is String \
 			and bool(server.admins.uid_has_permission(actor, flag))
 	for set: GSProfileSet in binder.profile_sets():
@@ -176,7 +176,7 @@ func _build_map_menu() -> void:
 	# What the vote says goes to everybody's chat box as the server's own line.
 	director.announce_fn = func(line: String) -> void: server.broadcast_message(line)
 	# A voter is `u<userid>` (GameSpice Vote's commands' spelling); the lines name them properly.
-	director.people_fn = func(voter: StringName) -> Dictionary:
+	director.people_fn = func(voter: StringName) -> Dictionary:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session := server.session_by_userid(String(voter).trim_prefix("u").to_int())
 		return {"name": session.display_name} if session != null else {}
 	add_child(director)
@@ -229,7 +229,7 @@ func _game_unload() -> void:
 
 ## This game's column on the Tab board. GameSpice Server already sends every player's name, ping
 ## and time connected; this adds the one thing only the game knows, per player.
-func _game_board_fields(session: Object) -> Dictionary:
+func _game_board_fields(session: Object) -> Dictionary:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var who: TplGame.Player = (game as TplGame).player(int(session.get("userid"))) if game != null else null
 	return {"coins": who.score} if who != null else {}
 

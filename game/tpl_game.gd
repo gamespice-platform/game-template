@@ -159,7 +159,7 @@ func remove_player(id: int) -> void:
 	players.erase(id)
 
 
-func player(id: int) -> Player:
+func player(id: int) -> Player:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	return players.get(id)
 
 
