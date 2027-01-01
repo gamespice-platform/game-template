@@ -1,6 +1,6 @@
 extends GSSimTplBridge
 
-const _io_result := GSResult
+var _io_result: Variant = GSResult
 
 const TplCommand := preload("tpl_command.gd")
 const TplEvent := preload("tpl_event.gd")
