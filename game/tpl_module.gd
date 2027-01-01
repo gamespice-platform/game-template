@@ -172,7 +172,7 @@ func _build_map_menu() -> void:
 	# The arena_changed signal below calls begin() for every change, the menu's and the vote's
 	# alike, so the director must not call it a second time for its own.
 	director.begin_on_apply = false
-	director.player_count_fn = func() -> int: return server.playing_sessions().size()
+	director.player_count_fn = GSSimStatic.of(&"GSSimVoteTick", &"playing_of").bind(server.get_instance_id())
 	# What the vote says goes to everybody's chat box as the server's own line.
 	director.announce_fn = func(line: String) -> void: server.broadcast_message(line)
 	# A voter is `u<userid>` (GameSpice Vote's commands' spelling); the lines name them properly.
