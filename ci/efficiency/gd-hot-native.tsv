@@ -1,17 +1,2 @@
 # gd-native
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-game/net/tpl_bridge.gd::client_tick::hot_gdscript	20
-game/net/tpl_bridge.gd::server_tick::hot_gdscript	2
-game/tpl_client.gd::_held::hot_gdscript	1
-game/tpl_client.gd::_intent::hot_gdscript	13
-game/tpl_client.gd::_physics_process::hot_gdscript	11
-game/tpl_client.gd::_process::hot_gdscript	9
-game/tpl_game.gd::_free_spot::hot_gdscript	7
-game/tpl_game.gd::can_be_harmed::hot_gdscript	1
-game/tpl_game.gd::collect::hot_gdscript	14
-game/tpl_game.gd::move::hot_gdscript	3
-game/tpl_game.gd::step::hot_gdscript	3
-game/tpl_game.gd::tick::hot_gdscript	4
-game/tpl_module.gd::_game_tick::hot_gdscript	2
-game/tpl_view.gd::_fit::hot_gdscript	5
-game/tpl_view.gd::_process::hot_gdscript	2
