@@ -119,8 +119,10 @@ func add_player(peer_id: int, player_id: int, display_name: String) -> GSResult:
 	var registered := net.registry.register(_spawn(who, peer_id), 0, _tick, net.config)
 	if not registered.ok:
 		return registered
+	# Everybody else: the joiner gets every spawn from _admit.
 	for peer: int in _ready_peers:
-		_tell(peer, TplEvent.Kind.SPAWN, _spawn_body(player_id))
+		if peer != peer_id:
+			_tell(peer, TplEvent.Kind.SPAWN, _spawn_body(player_id))
 
 	# Their READY can arrive before this: the two race on a fast connection.
 	if _ready_peers.has(peer_id):

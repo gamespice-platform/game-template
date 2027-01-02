@@ -4,6 +4,8 @@ extends Node
 ## [b]One class everywhere[/b]: a server's copy decides ([member authoritative]); a connected client's is a mirror that
 ## only predicts its own player; an offline one is alone. Nothing needs a window, so `headless_rules.tscn` runs all of it.
 
+## The most coins on the field: the server sends their count and index in 8 bits.
+const MAX_COINS := 255
 const TplArenas := preload("tpl_arenas.gd")
 const TplConfig := preload("tpl_config.gd")
 
@@ -123,7 +125,7 @@ func start(rng_seed: int = 0) -> void:
 		_rng.randomize()
 	coins.clear()
 	collected = 0
-	for _i in range(int(arena["coins"]) + config.extra_coins):
+	for _i in range(mini(int(arena["coins"]) + config.extra_coins, MAX_COINS)):
 		coins.append(_free_spot())
 
 

@@ -129,7 +129,7 @@ func _bind_config(binder: GSGameConfigBinder) -> void:
 	if not started.ok:
 		log_warn("the workbench did not start", {"why": started.error.message})
 	else:
-		# Off until the owner sets sv_workbench_remote 1; then flagged admins edit from a client.
+		# Flagged admins edit from a client; sv_workbench_remote 0 turns that off.
 		if net != null:
 			var _served := workbench.serve_remote(net)
 		if workbench.api != null:
